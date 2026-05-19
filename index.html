@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>创意视觉艺术</title>
+<style>
+/* ===== CSS Variables ===== */
+:root {
+  --bg: #0a0a0f;
+  --glass-bg: rgba(255,255,255,0.03);
+  --glass-bg-hover: rgba(255,255,255,0.06);
+  --glass-border: rgba(255,255,255,0.08);
+  --glass-border-hover: rgba(255,255,255,0.18);
+  --glass-blur: 20px;
+  --text-primary: rgba(255,255,255,0.92);
+  --text-secondary: rgba(255,255,255,0.55);
+  --text-muted: rgba(255,255,255,0.3);
+  --accent: #6c5ce7;
+  --accent-2: #00cec9;
+  --accent-3: #fd79a8;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --transition: 0.4s cubic-bezier(0.25,0.46,0.45,0.94);
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+/* ===== Reset ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text-primary);
+  overflow-x:hidden;
+  cursor:none;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+
+/* ===== Canvas Layers ===== */
+#three-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#particle-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#fluid-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transition:opacity 0.8s}
+#fluid-canvas.active{opacity:1}
+
+/* ===== Custom Cursor ===== */
+.cursor{position:fixed;z-index:9999;pointer-events:none;transition:transform 0.15s ease-out,width 0.3s,height 0.3s,border-color 0.3s,background 0.3s}
+.cursor-dot{width:8px;height:8px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 20px rgba(255,255,255,0.5)}
+.cursor-ring{width:40px;height:40px;border:1.5px solid rgba(255,255,255,0.4);border-radius:50%;transform:translate(-50%,-50%);transition:transform 0.08s ease-out,width 0.3s,height 0.3s,border-color 0.3s}
+.cursor-ring.hover{width:70px;height:70px;border-color:var(--accent);border-width:2px;background:rgba(108,92,231,0.08)}
+
+/* ===== Navigation ===== */
+.nav{
+  position:fixed;top:24px;left:50%;transform:translateX(-50%);
+  z-index:100;display:flex;gap:6px;padding:6px;
+  background:var(--glass-bg);backdrop-filter:blur(var(--glass-blur));
+  -webkit-backdrop-filter:blur(var(--glass-blur));
+  border:1px solid var(--glass-border);border-radius:50px;
+}
+.nav a{
+  color:var(--text-secondary);text-decoration:none;padding:10px 24px;
+  border-radius:50px;font-size:14px;font-weight:500;letter-spacing:0.3px;
+  transition:all var(--transition);position:relative;z-index:1;
+}
+.nav a:hover,.nav a.active{color:var(--text-primary);background:var(--glass-bg-hover)}
+.nav a.active{box-shadow:0 0 20px rgba(108,92,231,0.15)}
+
+/* ===== Page Container ===== */
+.pages{position:relative;z-index:10}
+.page{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transform:scale(0.96);
+  filter:blur(8px);transition:opacity 0.5s ease-out,transform 0.5s ease-out,filter 0.5s ease-out;
+  padding:100px 40px 40px;
+}
+.page.active{opacity:1;pointer-events:auto;transform:scale(1);filter:blur(0)}
+
+/* ===== Home Page ===== */
+.hero{text-align:center;max-width:700px;position:relative}
+.hero .tag{
+  display:inline-block;padding:6px 16px;margin-bottom:24px;
+  border:1px solid var(--glass-border);border-radius:50px;
+  font-size:12px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--text-secondary);background:var(--glass-bg);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.hero h1{
+  font-size:clamp(48px,8vw,90px);font-weight:200;letter-spacing:-2px;
+  line-height:1.05;margin-bottom:20px;
+}
+.hero h1 .accent{background:linear-gradient(135deg,var(--accent),var(--accent-2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{
+  font-size:18px;color:var(--text-secondary);line-height:1.7;
+  max-width:480px;margin:0 auto 40px;font-weight:300;
+}
+.hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.hero-actions .btn{
+  padding:14px 32px;border-radius:50px;font-size:15px;font-weight:500;
+  text-decoration:none;cursor:none;transition:all var(--transition);
+  letter-spacing:0.3px;
+}
+.btn-primary{
+  background:var(--accent);color:#fff;border:none;
+  box-shadow:0 8px 32px rgba(108,92,231,0.3);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(108,92,231,0.45)}
+.btn-glass{
+  background:var(--glass-bg);color:var(--text-primary);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.btn-glass:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-hover)}
+
+.floating-badge{
+  position:absolute;padding:12px 20px;
+  background:var(--glass-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--glass-border);border-radius:var(--radius-sm);
+  font-size:13px;color:var(--text-secondary);
+  animation:float 6s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+
+/* ===== Gallery Page ===== */
+.gallery-container{max-width:1100px;width:100%;overflow-y:auto;max-height:calc(100vh - 160px);padding-right:8px}
+.gallery-container::-webkit-scrollbar{width:4px}
+.gallery-container::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:4px}
+.gallery-header{margin-bottom:40px;text-align:center}
+.gallery-header h2{font-size:36px;font-weight:200;letter-spacing:-1px;margin-bottom:8px}
+.gallery-header p{color:var(--text-secondary);font-weight:300}
+.gallery-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  gap:20px;perspective:1200px;
+}
+.gallery-card{
+  background:var(--glass-bg);backdrop-filter:blur(var(--glass-blur));
+  -webkit-backdrop-filter:blur(var(--glass-blur));
+  border:1px solid var(--glass-border);border-radius:var(--radius);
+  padding:32px;position:relative;overflow:hidden;
+  transition:all 0.15s ease-out;transform-style:preserve-3d;
+  cursor:none;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end;
+}
+.gallery-card::before{
+  content:'';position:absolute;top:0;left:0;width:100%;height:100%;
+  background:radial-gradient(600px circle at var(--mx) var(--my),rgba(108,92,231,0.12),transparent 40%);
+  opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:0;
+}
+.gallery-card:hover::before{opacity:1}
+.gallery-card:hover{border-color:var(--glass-border-hover)}
+.gallery-card .card-icon{font-size:40px;margin-bottom:16px;position:relative;z-index:1}
+.gallery-card h3{font-size:20px;font-weight:400;margin-bottom:6px;position:relative;z-index:1}
+.gallery-card p{font-size:14px;color:var(--text-secondary);line-height:1.6;position:relative;z-index:1}
+.gallery-card .card-glow{
+  position:absolute;bottom:-40px;right:-40px;width:120px;height:120px;
+  border-radius:50%;filter:blur(40px);opacity:0.3;pointer-events:none;
+  transition:opacity 0.3s;
+}
+.gallery-card:hover .card-glow{opacity:0.6}
+
+/* ===== Explore Page ===== */
+.explore-container{text-align:center;max-width:800px;width:100%}
+.explore-header{margin-bottom:32px}
+.explore-header h2{font-size:36px;font-weight:200;letter-spacing:-1px;margin-bottom:8px}
+.explore-header p{color:var(--text-secondary);font-weight:300}
+.explore-tools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:32px}
+.color-dot{
+  width:36px;height:36px;border-radius:50%;cursor:none;border:2px solid transparent;
+  transition:all var(--transition);position:relative;
+}
+.color-dot:hover{transform:scale(1.2);border-color:#fff}
+.color-dot.active{border-color:#fff;box-shadow:0 0 20px currentColor}
+.explore-hint{
+  color:var(--text-muted);font-size:14px;margin-top:16px;
+  letter-spacing:0.5px;
+}
+.explore-stats{
+  display:flex;gap:24px;justify-content:center;margin-top:24px;
+}
+.stat{
+  background:var(--glass-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--glass-border);border-radius:var(--radius-sm);
+  padding:16px 24px;text-align:center;
+}
+.stat-value{font-size:28px;font-weight:200;font-variant-numeric:tabular-nums}
+.stat-label{font-size:11px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+
+/* ===== Responsive ===== */
+@media(max-width:768px){
+  .nav{padding:4px;gap:2px;top:16px}
+  .nav a{padding:8px 16px;font-size:12px}
+  .gallery-grid{grid-template-columns:1fr}
+  .hero h1{font-size:clamp(36px,10vw,60px)}
+  .page{padding:120px 20px 40px}
+  .explore-stats{flex-direction:column;gap:12px}
+}
+
+/* ===== Selection ===== */
+::selection{background:rgba(108,92,231,0.35);color:#fff}
+
+/* ===== Enter animation ===== */
+.page.active .hero > *{animation:revealUp 0.7s ease-out forwards}
+.page.active .hero > *:nth-child(1){animation-delay:0.1s}
+.page.active .hero > *:nth-child(2){animation-delay:0.2s}
+.page.active .hero > *:nth-child(3){animation-delay:0.3s}
+.page.active .hero > *:nth-child(4){animation-delay:0.4s}
+@keyframes revealUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+
+.page.active .gallery-card{animation:revealUp 0.6s ease-out forwards;opacity:0}
+.page.active .gallery-card:nth-child(1){animation-delay:0.05s}
+.page.active .gallery-card:nth-child(2){animation-delay:0.1s}
+.page.active .gallery-card:nth-child(3){animation-delay:0.15s}
+.page.active .gallery-card:nth-child(4){animation-delay:0.2s}
+.page.active .gallery-card:nth-child(5){animation-delay:0.25s}
+.page.active .gallery-card:nth-child(6){animation-delay:0.3s}
+</style>
+</head>
+<body>
+
+<!-- 3D Background -->
+<canvas id="three-bg"></canvas>
+
+<!-- Particle Overlay -->
+<canvas id="particle-canvas"></canvas>
+
+<!-- Fluid Overlay (Explore page) -->
+<canvas id="fluid-canvas"></canvas>
+
+<!-- Custom Cursor -->
+<div class="cursor cursor-dot" id="cursor-dot"></div>
+<div class="cursor cursor-ring" id="cursor-ring"></div>
+
+<!-- Navigation -->
+<nav class="nav" id="nav">
+  <a href="#/" class="active" data-page="home">首页</a>
+  <a href="#/gallery" data-page="gallery">作品集</a>
+  <a href="#/explore" data-page="explore">探索</a>
+</nav>
+
+<!-- Pages -->
+<div class="pages">
+  <!-- Home -->
+  <section class="page active" id="page-home">
+    <div class="hero">
+      <span class="tag">Creative Visual Art</span>
+      <h1>创想<span class="accent">无限</span>边界</h1>
+      <p>在数字画布上探索光影、色彩与形态的交融，每一次交互都是一次独特的视觉旅程。</p>
+      <div class="hero-actions">
+        <a href="#/gallery" class="btn btn-primary">探索作品</a>
+        <a href="#/explore" class="btn btn-glass">互动体验</a>
+      </div>
+      <div class="floating-badge" style="top:15%;left:10%;animation-delay:0s">✦ 粒子网络</div>
+      <div class="floating-badge" style="top:25%;right:8%;animation-delay:1.5s">◈ 3D 几何</div>
+      <div class="floating-badge" style="bottom:20%;left:12%;animation-delay:3s">◎ 流体模拟</div>
+      <div class="floating-badge" style="bottom:25%;right:10%;animation-delay:4.5s">◆ 光效追踪</div>
+    </div>
+  </section>
+
+  <!-- Gallery -->
+  <section class="page" id="page-gallery">
+    <div class="gallery-container">
+      <div class="gallery-header">
+        <h2>视觉作品集</h2>
+        <p>移动鼠标感受 3D 倾斜效果</p>
+      </div>
+      <div class="gallery-grid" id="gallery-grid">
+        <div class="gallery-card" data-accent="#6c5ce7">
+          <div class="card-glow" style="background:#6c5ce7"></div>
+          <div class="card-icon">◈</div>
+          <h3>几何维度</h3>
+          <p>多维空间中的几何形态探索，线与面的诗意交织</p>
+        </div>
+        <div class="gallery-card" data-accent="#00cec9">
+          <div class="card-glow" style="background:#00cec9"></div>
+          <div class="card-icon">◎</div>
+          <h3>光之韵律</h3>
+          <p>光线在虚拟空间中的折射与漫射，构成流动的色彩交响</p>
+        </div>
+        <div class="gallery-card" data-accent="#fd79a8">
+          <div class="card-glow" style="background:#fd79a8"></div>
+          <div class="card-icon">⬡</div>
+          <h3>粒子星云</h3>
+          <p>数以千计的粒子构成星云般的动态视觉景观</p>
+        </div>
+        <div class="gallery-card" data-accent="#fdcb6e">
+          <div class="card-glow" style="background:#fdcb6e"></div>
+          <div class="card-icon">◉</div>
+          <h3>流体梦境</h3>
+          <p>实时流体动力学模拟，色彩在水一般的介质中扩散</p>
+        </div>
+        <div class="gallery-card" data-accent="#a29bfe">
+          <div class="card-glow" style="background:#a29bfe"></div>
+          <div class="card-icon">◆</div>
+          <h3>数位纹理</h3>
+          <p>程序化生成的纹理与图案，每一帧都是独一无二的艺术</p>
+        </div>
+        <div class="gallery-card" data-accent="#74b9ff">
+          <div class="card-glow" style="background:#74b9ff"></div>
+          <div class="card-icon">◐</div>
+          <h3>光影雕塑</h3>
+          <p>用光与影雕刻虚拟形体，探索 3D 空间中的形态美学</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Explore -->
+  <section class="page" id="page-explore">
+    <div class="explore-container">
+      <div class="explore-header">
+        <h2>互动探索</h2>
+        <p>在画布上移动鼠标，创造属于你的流体艺术</p>
+      </div>
+      <div class="explore-tools" id="color-picker">
+        <span class="color-dot active" data-color="#6c5ce7" style="background:#6c5ce7;color:#6c5ce7"></span>
+        <span class="color-dot" data-color="#00cec9" style="background:#00cec9;color:#00cec9"></span>
+        <span class="color-dot" data-color="#fd79a8" style="background:#fd79a8;color:#fd79a8"></span>
+        <span class="color-dot" data-color="#fdcb6e" style="background:#fdcb6e;color:#fdcb6e"></span>
+        <span class="color-dot" data-color="#a29bfe" style="background:#a29bfe;color:#a29bfe"></span>
+        <span class="color-dot" data-color="#74b9ff" style="background:#74b9ff;color:#74b9ff"></span>
+        <span class="color-dot" data-color="#ff7675" style="background:#ff7675;color:#ff7675"></span>
+      </div>
+      <div class="explore-stats">
+        <div class="stat"><div class="stat-value" id="stat-particles">0</div><div class="stat-label">活跃粒子</div></div>
+        <div class="stat"><div class="stat-value" id="stat-trails">0</div><div class="stat-label">轨迹线段</div></div>
+        <div class="stat"><div class="stat-value" id="stat-fps">60</div><div class="stat-label">FPS</div></div>
+      </div>
+      <p class="explore-hint">点击并拖拽以释放色彩粒子 · 按 C 键清空画布</p>
+    </div>
+  </section>
+</div>
+
+<!-- Three.js Import Map -->
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================================
+// DOM Elements
+// ============================================================================
+const threeCanvas = document.getElementById('three-bg');
+const particleCanvas = document.getElementById('particle-canvas');
+const fluidCanvas = document.getElementById('fluid-canvas');
+const cursorDot = document.getElementById('cursor-dot');
+const cursorRing = document.getElementById('cursor-ring');
+const nav = document.getElementById('nav');
+const pages = document.querySelectorAll('.page');
+
+// ============================================================================
+// Shared State
+// ============================================================================
+const mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, down: false };
+let currentPage = 'home';
+let fluidColor = '#6c5ce7';
+
+// ============================================================================
+// Router
+// ============================================================================
+function navigate(hash) {
+  const route = hash.replace('#/', '') || '';
+  const pageName = route || 'home';
+  if (pageName === currentPage) return;
+
+  // Update nav
+  nav.querySelectorAll('a').forEach(a => {
+    a.classList.toggle('active', a.dataset.page === pageName);
+  });
+
+  // Animate pages
+  pages.forEach(p => {
+    if (p.id === `page-${pageName}`) {
+      p.classList.add('active');
+    } else {
+      p.classList.remove('active');
+    }
+  });
+
+  currentPage = pageName;
+
+  // Toggle fluid canvas for explore page
+  fluidCanvas.classList.toggle('active', pageName === 'explore');
+  if (pageName === 'explore') initFluidCanvas();
+
+  // Re-trigger card animations
+  if (pageName === 'gallery') {
+    const cards = document.querySelectorAll('#page-gallery .gallery-card');
+    cards.forEach(c => { c.style.animation = 'none'; c.offsetHeight; c.style.animation = ''; });
+  }
+}
+
+window.addEventListener('hashchange', () => navigate(location.hash));
+nav.addEventListener('click', e => {
+  if (e.target.tagName === 'A') {
+    e.preventDefault();
+    location.hash = e.target.getAttribute('href').replace('#', '#');
+  }
+});
+
+// Also handle clicks on buttons that link to hash routes
+document.addEventListener('click', e => {
+  const href = e.target.getAttribute('href') || e.target.closest('a')?.getAttribute('href');
+  if (href && href.startsWith('#/')) {
+    e.preventDefault();
+    location.hash = href.replace('#', '#');
+  }
+});
+
+// ============================================================================
+// Three.js 3D Background
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.z = 8;
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0x222244, 1.5);
+scene.add(ambientLight);
+const pointLight1 = new THREE.PointLight(0x6c5ce7, 30, 20);
+pointLight1.position.set(3, 2, 4);
+scene.add(pointLight1);
+const pointLight2 = new THREE.PointLight(0x00cec9, 25, 20);
+pointLight2.position.set(-3, -1, 3);
+scene.add(pointLight2);
+const pointLight3 = new THREE.PointLight(0xfd79a8, 20, 15);
+pointLight3.position.set(0, -2, -3);
+scene.add(pointLight3);
+
+// Geometric objects
+const objects = [];
+const geometries = [
+  new THREE.IcosahedronGeometry(0.5, 1),
+  new THREE.TorusKnotGeometry(0.35, 0.1, 64, 16),
+  new THREE.OctahedronGeometry(0.45, 0),
+  new THREE.TorusGeometry(0.4, 0.08, 16, 32),
+  new THREE.DodecahedronGeometry(0.4, 0),
+  new THREE.SphereGeometry(0.35, 32, 32),
+  new THREE.TetrahedronGeometry(0.45, 0),
+];
+
+for (let i = 0; i < 12; i++) {
+  const geo = geometries[i % geometries.length];
+  const isWire = i % 3 === 0;
+  const mat = isWire
+    ? new THREE.MeshBasicMaterial({ color: [0x6c5ce7, 0x00cec9, 0xfd79a8][i % 3], wireframe: true, transparent: true, opacity: 0.4 })
+    : new THREE.MeshStandardMaterial({ color: [0x6c5ce7, 0x00cec9, 0xfd79a8][i % 3], roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.7 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData = {
+    basePos: [(Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6 - 2],
+    rotSpeed: [(Math.random() - 0.5) * 0.01, (Math.random() - 0.5) * 0.01, (Math.random() - 0.5) * 0.005],
+    floatAmp: 0.3 + Math.random() * 0.6,
+    floatSpeed: 0.3 + Math.random() * 0.5,
+    floatOffset: Math.random() * Math.PI * 2,
+    parallax: 0.3 + Math.random() * 0.7,
+  };
+  mesh.position.set(...mesh.userData.basePos);
+  scene.add(mesh);
+  objects.push(mesh);
+}
+
+// Particle stars
+const starsGeo = new THREE.BufferGeometry();
+const starsCount = 600;
+const starsPositions = new Float32Array(starsCount * 3);
+for (let i = 0; i < starsCount; i++) {
+  starsPositions[i * 3] = (Math.random() - 0.5) * 20;
+  starsPositions[i * 3 + 1] = (Math.random() - 0.5) * 15;
+  starsPositions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 5;
+}
+starsGeo.setAttribute('position', new THREE.BufferAttribute(starsPositions, 3));
+const starsMat = new THREE.PointsMaterial({ color: 0x8888cc, size: 0.02, transparent: true, opacity: 0.6 });
+const stars = new THREE.Points(starsGeo, starsMat);
+scene.add(stars);
+
+// ============================================================================
+// Particle Network (Canvas)
+// ============================================================================
+const pctx = particleCanvas.getContext('2d');
+particleCanvas.width = window.innerWidth;
+particleCanvas.height = window.innerHeight;
+
+const particles = [];
+const particleCount = 80;
+
+class Particle {
+  constructor() {
+    this.reset();
+    this.y = Math.random() * particleCanvas.height;
+  }
+  reset() {
+    this.x = Math.random() * particleCanvas.width;
+    this.y = Math.random() * particleCanvas.height;
+    this.vx = (Math.random() - 0.5) * 0.4;
+    this.vy = (Math.random() - 0.5) * 0.4;
+    this.radius = 1.5 + Math.random() * 2;
+    this.alpha = 0.3 + Math.random() * 0.5;
+  }
+  update() {
+    // Mouse interaction
+    const mx = mouse.tx * particleCanvas.width;
+    const my = mouse.ty * particleCanvas.height;
+    const dx = mx - this.x;
+    const dy = my - this.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const interactRadius = 150;
+
+    if (dist < interactRadius) {
+      const force = (interactRadius - dist) / interactRadius;
+      const angle = Math.atan2(dy, dx);
+      this.vx -= Math.cos(angle) * force * 0.15;
+      this.vy -= Math.sin(angle) * force * 0.15;
+    }
+
+    // Friction
+    this.vx *= 0.99;
+    this.vy *= 0.99;
+
+    // Speed limit
+    const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    if (speed > 2) { this.vx = (this.vx / speed) * 2; this.vy = (this.vy / speed) * 2; }
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    // Wrap
+    if (this.x < -20) this.x = particleCanvas.width + 20;
+    if (this.x > particleCanvas.width + 20) this.x = -20;
+    if (this.y < -20) this.y = particleCanvas.height + 20;
+    if (this.y > particleCanvas.height + 20) this.y = -20;
+  }
+  draw() {
+    pctx.beginPath();
+    pctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    pctx.fillStyle = `rgba(255,255,255,${this.alpha})`;
+    pctx.fill();
+  }
+}
+
+for (let i = 0; i < particleCount; i++) particles.push(new Particle());
+
+function drawParticles(time) {
+  pctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+
+  // Update & draw
+  for (const p of particles) p.update();
+  for (const p of particles) p.draw();
+
+  // Connections
+  const maxDist = 120;
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < maxDist) {
+        const alpha = (1 - dist / maxDist) * 0.35;
+        pctx.beginPath();
+        pctx.moveTo(particles[i].x, particles[i].y);
+        pctx.lineTo(particles[j].x, particles[j].y);
+        pctx.strokeStyle = `rgba(150,150,220,${alpha})`;
+        pctx.lineWidth = 0.6;
+        pctx.stroke();
+      }
+    }
+  }
+
+  // Mouse glow
+  const mx = mouse.tx * particleCanvas.width;
+  const my = mouse.ty * particleCanvas.height;
+  const glow = pctx.createRadialGradient(mx, my, 0, mx, my, 200);
+  glow.addColorStop(0, 'rgba(108,92,231,0.08)');
+  glow.addColorStop(0.5, 'rgba(108,92,231,0.03)');
+  glow.addColorStop(1, 'rgba(108,92,231,0)');
+  pctx.fillStyle = glow;
+  pctx.fillRect(mx - 200, my - 200, 400, 400);
+}
+
+// ============================================================================
+// Fluid Trail (Explore Page Canvas)
+// ============================================================================
+const fctx = fluidCanvas.getContext('2d');
+let fluidInitialized = false;
+const trails = [];
+const maxTrails = 200;
+const fluidParticles = []; // active droplets
+const fluidParticleMax = 300;
+
+function initFluidCanvas() {
+  if (fluidInitialized) return;
+  fluidInitialized = true;
+  fluidCanvas.width = window.innerWidth;
+  fluidCanvas.height = window.innerHeight;
+}
+
+class FluidDrop {
+  constructor(x, y, color) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.radius = 20 + Math.random() * 30;
+    this.life = 1;
+    this.decay = 0.003 + Math.random() * 0.008;
+    this.vx = (Math.random() - 0.5) * 2;
+    this.vy = (Math.random() - 0.5) * 2;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.life -= this.decay;
+    this.radius *= 0.997;
+  }
+  draw() {
+    const alpha = this.life * 0.5;
+    const r = parseInt(this.color.slice(1, 3), 16);
+    const g = parseInt(this.color.slice(3, 5), 16);
+    const b = parseInt(this.color.slice(5, 7), 16);
+    const grad = fctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.radius);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
+    grad.addColorStop(0.6, `rgba(${r},${g},${b},${alpha * 0.3})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    fctx.fillStyle = grad;
+    fctx.fillRect(this.x - this.radius, this.y - this.radius, this.radius * 2, this.radius * 2);
+  }
+  get dead() { return this.life <= 0; }
+}
+
+function drawFluid() {
+  // Fade existing content
+  fctx.fillStyle = 'rgba(10,10,15,0.06)';
+  fctx.fillRect(0, 0, fluidCanvas.width, fluidCanvas.height);
+
+  // Draw mouse trail
+  if (mouse.down) {
+    for (let i = 0; i < 3; i++) {
+      const fx = mouse.tx * fluidCanvas.width + (Math.random() - 0.5) * 20;
+      const fy = mouse.ty * fluidCanvas.height + (Math.random() - 0.5) * 20;
+      fluidParticles.push(new FluidDrop(fx, fy, fluidColor));
+    }
+  }
+
+  // Update & draw drops
+  for (const d of fluidParticles) d.update();
+  for (const d of fluidParticles) d.draw();
+
+  // Remove dead
+  for (let i = fluidParticles.length - 1; i >= 0; i--) {
+    if (fluidParticles[i].dead) fluidParticles.splice(i, 1);
+  }
+  while (fluidParticles.length > fluidParticleMax) fluidParticles.shift();
+}
+
+// ============================================================================
+// Mouse Tracking
+// ============================================================================
+function updateMouse(e) {
+  mouse.tx = e.clientX / window.innerWidth;
+  mouse.ty = e.clientY / window.innerHeight;
+}
+
+document.addEventListener('mousemove', e => {
+  mouse.x += (e.clientX / window.innerWidth - mouse.x) * 0.1;
+  mouse.y += (e.clientY / window.innerHeight - mouse.y) * 0.1;
+  updateMouse(e);
+
+  // Cursor position
+  cursorDot.style.left = e.clientX + 'px';
+  cursorDot.style.top = e.clientY + 'px';
+  cursorRing.style.left = e.clientX + 'px';
+  cursorRing.style.top = e.clientY + 'px';
+});
+
+document.addEventListener('mousedown', () => { mouse.down = true; cursorRing.classList.add('hover'); });
+document.addEventListener('mouseup', () => { mouse.down = false; cursorRing.classList.remove('hover'); });
+
+// Cursor hover effect on interactive elements
+document.addEventListener('mouseover', e => {
+  if (e.target.closest('a, button, .btn, .gallery-card, .color-dot, input')) {
+    cursorRing.classList.add('hover');
+  }
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('a, button, .btn, .gallery-card, .color-dot, input')) {
+    cursorRing.classList.remove('hover');
+  }
+});
+
+// ============================================================================
+// 3D Card Tilt Effect
+// ============================================================================
+document.addEventListener('mousemove', e => {
+  const cards = document.querySelectorAll('#page-gallery .gallery-card');
+  cards.forEach(card => {
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const rx = (e.clientY - cy) / rect.height;
+    const ry = (e.clientX - cx) / rect.width;
+    const maxTilt = 12;
+    card.style.transform = `perspective(800px) rotateX(${-rx * maxTilt}deg) rotateY(${ry * maxTilt}deg) translateZ(0)`;
+    card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+  });
+});
+
+// ============================================================================
+// Color Picker
+// ============================================================================
+document.getElementById('color-picker').addEventListener('click', e => {
+  const dot = e.target.closest('.color-dot');
+  if (!dot) return;
+  document.querySelectorAll('#color-picker .color-dot').forEach(d => d.classList.remove('active'));
+  dot.classList.add('active');
+  fluidColor = dot.dataset.color;
+});
+
+// ============================================================================
+// Keyboard
+// ============================================================================
+document.addEventListener('keydown', e => {
+  if (e.key === 'c' || e.key === 'C') {
+    fluidParticles.length = 0;
+    fctx.clearRect(0, 0, fluidCanvas.width, fluidCanvas.height);
+  }
+});
+
+// ============================================================================
+// Stats Update
+// ============================================================================
+let frameCount = 0, lastFpsTime = performance.now(), currentFps = 60;
+
+// ============================================================================
+// Render Loop
+// ============================================================================
+const clock = new THREE.Clock();
+
+function animate(time) {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const elapsed = time * 0.001;
+
+  // Smooth mouse
+  mouse.x += (mouse.tx - mouse.x) * 0.05;
+  mouse.y += (mouse.ty - mouse.y) * 0.05;
+
+  // Update 3D objects
+  for (const obj of objects) {
+    const d = obj.userData;
+    obj.rotation.x += d.rotSpeed[0];
+    obj.rotation.y += d.rotSpeed[1];
+    obj.rotation.z += d.rotSpeed[2];
+    // Float
+    const floatY = Math.sin(elapsed * d.floatSpeed + d.floatOffset) * d.floatAmp;
+    // Parallax
+    const px = (mouse.x - 0.5) * d.parallax * 2;
+    const py = (mouse.y - 0.5) * d.parallax * 1.5;
+    obj.position.x = d.basePos[0] + px;
+    obj.position.y = d.basePos[1] + py + floatY;
+    obj.position.z = d.basePos[2];
+  }
+
+  // Stars parallax
+  stars.rotation.x += (mouse.y - 0.5) * 0.002;
+  stars.rotation.y += (mouse.x - 0.5) * 0.002;
+
+  // Camera parallax
+  camera.position.x += ((mouse.x - 0.5) * 1.5 - camera.position.x) * 0.02;
+  camera.position.y += (-(mouse.y - 0.5) * 1 - camera.position.y) * 0.02;
+  camera.lookAt(0, 0, 0);
+
+  // Render 3D
+  renderer.render(scene, camera);
+
+  // Particle network
+  drawParticles(time);
+
+  // Fluid (only when active)
+  if (currentPage === 'explore' && fluidInitialized) {
+    drawFluid();
+  }
+
+  // FPS
+  frameCount++;
+  if (time - lastFpsTime >= 500) {
+    currentFps = Math.round(frameCount / ((time - lastFpsTime) / 1000));
+    frameCount = 0;
+    lastFpsTime = time;
+    document.getElementById('stat-fps') && (document.getElementById('stat-fps').textContent = currentFps);
+    document.getElementById('stat-particles') && (document.getElementById('stat-particles').textContent = fluidParticles.length);
+    document.getElementById('stat-trails') && (document.getElementById('stat-trails').textContent = Math.floor(fluidParticles.length * 0.7));
+  }
+}
+
+// ============================================================================
+// Resize Handler
+// ============================================================================
+function onResize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+  if (fluidInitialized) {
+    fluidCanvas.width = window.innerWidth;
+    fluidCanvas.height = window.innerHeight;
+  }
+}
+window.addEventListener('resize', onResize);
+
+// ============================================================================
+// Initial route
+// ============================================================================
+if (location.hash) navigate(location.hash);
+
+// ============================================================================
+// Start
+// ============================================================================
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
